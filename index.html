@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Dashboard</title>
+  <meta name="description" content="Interactive sales dashboard with filtering, charts, and exports" />
+  <script src="https://cdn.tailwindcss.com" defer></script>
+</head>
+<body class="bg-slate-900 text-slate-100 h-full transition-colors" role="application">
+
+<div class="max-w-[1400px] mx-auto p-6 space-y-6">
+
+<header class="flex flex-wrap items-center justify-between gap-4" role="banner">
+  <h1 class="text-xl font-bold flex items-center gap-2">📊 Sales Dashboard</h1>
+  <div class="flex flex-wrap gap-3" role="toolbar">
+    <select id="yearFilter" aria-label="Filter by year" class="bg-slate-800 border border-slate-700 rounded px-3 py-2">
+      <option value="2021">2021</option>
+      <option value="2022" selected>2022</option>
+    </select>
+    <select id="paymentFilter" aria-label="Filter by payment mode" class="bg-slate-800 border border-slate-700 rounded px-3 py-2">
+      <option value="all">All Payments</option>
+      <option value="cash">Cash</option>
+      <option value="online">Online</option>
+    </select>
+    <button id="themeToggle" aria-label="Toggle dark mode" class="px-3 py-2 rounded bg-slate-700">🌓</button>
+    <button id="exportCSV" class="px-3 py-2 rounded bg-emerald-600 text-black">Export CSV</button>
+    <button id="exportPDF" class="px-3 py-2 rounded bg-yellow-400 text-black">Export PDF</button>
+  </div>
+</header>
+
+<section class="grid grid-cols-2 md:grid-cols-4 gap-4" aria-label="Key metrics">
+  <div class="bg-slate-800 rounded-xl p-4"><p>Total Sales</p><p id="salesCounter" class="text-2xl font-bold text-yellow-400">0</p></div>
+  <div class="bg-slate-800 rounded-xl p-4"><p>Total Profit</p><p id="profitCounter" class="text-2xl font-bold text-green-400">0</p></div>
+  <div class="bg-slate-800 rounded-xl p-4"><p>Profit %</p><p id="profitPct" class="text-2xl font-bold">0%</p></div>
+  <div class="bg-slate-800 rounded-xl p-4"><p>Products</p><p id="productCounter" class="text-2xl font-bold">0</p></div>
+</section>
+
+<section class="grid md:grid-cols-3 gap-6">
+  <div class="bg-slate-800 rounded-xl p-4 md:col-span-2">
+    <h3 class="font-semibold mb-3">Monthly Sales</h3>
+    <canvas id="monthlyChart" height="140" aria-label="Monthly sales chart"></canvas>
+  </div>
+  <div class="bg-slate-800 rounded-xl p-4">
+    <h3 class="font-semibold mb-3">Sales Type</h3>
+    <canvas id="donutChart" height="140" aria-label="Sales type distribution"></canvas>
+  </div>
+</section>
+
+<section class="grid md:grid-cols-3 gap-6">
+  <div class="bg-slate-800 rounded-xl p-4 md:col-span-2">
+    <h3 class="font-semibold mb-3">Daily Trend</h3>
+    <canvas id="dailyChart" height="140" aria-label="Daily sales trend"></canvas>
+  </div>
+  <div class="bg-slate-800 rounded-xl p-4">
+    <h3 class="font-semibold mb-3">Category</h3>
+    <div id="categoryGrid" class="grid grid-cols-2 gap-2 text-xs"></div>
+  </div>
+</section>
+
+</div>
+
+<script>
+/* ---------------- DATA ---------------- */
+const DATA = {
+  2021: { sales: 180000, profit: 30000, products: 48, monthly: [12,14,16,15,18,20,19,21,20,22,23,24], daily:[6,8,7,9,10,11,9,12], donut:[60,40] },
+  2022: { sales: 208140, profit: 36230, products: 57, monthly: [15,18,20,19,22,25,24,27,26,28,30,32], daily:[7,10,9,12,13,14,15,16], donut:[70,30] }
+}
+
+/* ---------------- THEME ---------------- */
+const themeToggle = document.getElementById('themeToggle')
+const root = document.documentElement
+const savedTheme = localStorage.getItem('theme') || 'dark'
+root.dataset.theme = savedTheme
+if(savedTheme==='light') document.body.classList.replace('bg-slate-900','bg-slate-100')
+
+themeToggle.onclick = ()=>{
+  const isDark = root.dataset.theme==='dark'
+  root.dataset.theme = isDark?'light':'dark'
+  localStorage.setItem('theme',root.dataset.theme)
+  document.body.classList.toggle('bg-slate-900')
+  document.body.classList.toggle('bg-slate-100')
+}
+
+/* ---------------- COUNTERS ---------------- */
+function animateCounter(el, val){let c=0;const step=val/40;(function run(){c+=step;if(c<val){el.textContent=Math.floor(c);requestAnimationFrame(run)}else el.textContent=val})()}
+
+/* ---------------- CHARTS ---------------- */
+function barChart(id,data){const c=document.getElementById(id),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);const m=Math.max(...data);data.forEach((v,i)=>{x.fillStyle='#facc15';x.fillRect(i*(c.width/data.length),c.height-(v/m)*c.height,20,(v/m)*c.height)})}
+function lineChart(id,data){const c=document.getElementById(id),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.strokeStyle='#22c55e';x.beginPath();data.forEach((v,i)=>{const px=(i/(data.length-1))*c.width;const py=c.height-(v/Math.max(...data))*c.height;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+function donutChart(id,data){const c=document.getElementById(id),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);let s=0;data.forEach((v,i)=>{x.beginPath();x.moveTo(70,70);x.fillStyle=i?'#22c55e':'#3b82f6';x.arc(70,70,60,s,s+(v/100)*Math.PI*2);x.fill();s+=(v/100)*Math.PI*2})}
+
+/* ---------------- FILTER ---------------- */
+function render(){
+  const y=yearFilter.value
+  const d=DATA[y]
+  animateCounter(salesCounter,d.sales)
+  animateCounter(profitCounter,d.profit)
+  profitPct.textContent=Math.round((d.profit/d.sales)*100)+'%'
+  animateCounter(productCounter,d.products)
+  barChart('monthlyChart',d.monthly)
+  lineChart('dailyChart',d.daily)
+  donutChart('donutChart',d.donut)
+  categoryGrid.innerHTML=''
+  ;['Electronics','Fashion','Grocery','Other'].forEach((c,i)=>{
+    categoryGrid.innerHTML+=`<div class="p-3 rounded bg-slate-700 hover:bg-slate-600 focus:ring" tabindex="0">${c}</div>`
+  })
+}
+
+yearFilter.onchange=render
+paymentFilter.onchange=render
+render()
+
+/* ---------------- EXPORT ---------------- */
+document.getElementById('exportCSV').onclick=()=>{
+  const y=yearFilter.value;const d=DATA[y]
+  const csv=`Sales,Profit,Products\n${d.sales},${d.profit},${d.products}`
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv]));a.download='sales.csv';a.click()
+}
+document.getElementById('exportPDF').onclick=()=>window.print()
+</script>
+
+</body>
+</html>
